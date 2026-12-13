@@ -65,6 +65,9 @@ const SAMPLE_TANKS=[
 // From BeerSAVER pours, Dec 9 to Dec 11, 2026 (Foundry Data public.beersaver_pours). Real.
 let TAPS=['Our Daily Pils','The Hornig Lager','Golden Child Bask IPA','Bask','Gringo','The 6th Lord IPA','Tart Up','Baby Bask IPA','Waynesbeeroh','Brujula Mexican Lager','Zealandia IPA','Tavern Ale','Kona Big Wave','Falcon Smash Triple Crossing','Tavern Brown Ale','Mayor of Munich','Kolsch'];
 let TAPS_ASOF='BeerSAVER pours Dec 9 to 11';
+// Toast draft sales by revenue center, Dec 10 to 12, 2026 (brewhouse.v_toast_taps). Real; the live feed replaces it.
+let TAPS_V={taproom:['Daily Pils','Hornig','Baby Bask','Bask DIPA','Tart Up','Brujula','6th Lord','Gringo','Waynesbeeroh','Tavern Ale','Golden Child','Zealandia IPA','Falcon Smash','Bask','Mayor of Munich'],foundry:['Sixth Lord IPA','Baby Bask','Kona Big Wave','Tavern Brown-Alewerks','Falcon Smash-Triple Cross']};
+let TAPS_V_ASOF='Toast sales Dec 10 to 12';
 let TANKS=SAMPLE_TANKS;
 // Last Ollie read baked in (Dec 12, 2026, 8:54 PM ET), shown where the live feed can't be reached (Claude preview).
 const SNAPSHOT={"generated":"2026-12-13T01:54:16Z","tanks":[{"tank":"FV1","kind":"fermenter","bbl":40,"beer":"Bask","stage":"Batch #163","volume_bbl":40.2,"temp_f":null,"brewed_on":"2026-12-01","ready_on":"2026-12-28","pos_row":0,"pos_col":0,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV2","kind":"fermenter","bbl":40,"beer":"Bask","stage":"Batch #159","volume_bbl":39.9,"temp_f":null,"brewed_on":"2026-11-12","ready_on":"2026-12-12","pos_row":0,"pos_col":1,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV3","kind":"fermenter","bbl":40,"beer":"Baby Bask","stage":"Batch #162","volume_bbl":44.4,"temp_f":null,"brewed_on":"2026-11-24","ready_on":"2026-12-21","pos_row":0,"pos_col":2,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV4","kind":"fermenter","bbl":60,"beer":null,"stage":"Empty (clean)","pos_row":0,"pos_col":3},{"tank":"FV5","kind":"fermenter","bbl":60,"beer":null,"stage":"Empty (dirty)","pos_row":0,"pos_col":4},{"tank":"Brite 3","kind":"brite","bbl":7,"beer":null,"stage":"Empty (clean)","pos_row":0,"pos_col":6},{"tank":"FV7","kind":"fermenter","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":1,"pos_col":1},{"tank":"FV8","kind":"fermenter","bbl":40,"beer":"Ready Set Session","stage":"Batch #160","volume_bbl":21.3,"brewed_on":"2026-11-17","ready_on":"2026-12-18","pos_row":1,"pos_col":2},{"tank":"FV9","kind":"fermenter","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":1,"pos_col":3},{"tank":"FV10","kind":"fermenter","bbl":60,"beer":"6th Lord IPA","stage":"Batch #164","volume_bbl":45.5,"brewed_on":"2026-12-03","ready_on":"2026-12-30","pos_row":1,"pos_col":4},{"tank":"FV11","kind":"fermenter","bbl":60,"beer":"6th Lord IPA","stage":"Batch #158","volume_bbl":44.06,"brewed_on":"2026-11-10","ready_on":"2026-12-12","pos_row":1,"pos_col":5},{"tank":"Brite 1","kind":"brite","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":2,"pos_col":0},{"tank":"Brite 2","kind":"brite","bbl":60,"beer":"The Hornig","stage":"Brite","volume_bbl":28.07,"brewed_on":"2026-09-30","ready_on":null,"pos_row":2,"pos_col":1},{"tank":"FV12","kind":"fermenter","bbl":20,"beer":null,"stage":"Empty (dirty)","pos_row":2,"pos_col":2},{"tank":"FV13","kind":"fermenter","bbl":20,"beer":"Basic Ought","stage":"Batch #152","volume_bbl":22,"brewed_on":"2026-10-13","ready_on":"2026-12-12","pos_row":2,"pos_col":3},{"tank":"FV14","kind":"fermenter","bbl":20,"beer":null,"stage":"Empty (clean)","pos_row":2,"pos_col":4},{"tank":"Lager Boi","kind":"fermenter","bbl":60,"beer":"Our Daily Pils","stage":"Batch #161","volume_bbl":67.9,"brewed_on":"2026-11-18","ready_on":"2026-12-30","pos_row":2,"pos_col":5}],"taps":[],"walkin":[{"format":"½ bbl kegs","units":83},{"format":"⅙ bbl kegs","units":4}],"brews":[{"brew_on":"2026-12-15"},{"brew_on":"2026-12-16"}]};
@@ -176,7 +179,7 @@ TANKS.forEach((t,i)=>{
     out+=`<text x="${cx}" y="${ty+24}" text-anchor="middle" font-size="19" font-weight="700" fill="${t.c}" style="fill:${t.c}">${esc(name)}</text>`;
     const d=t.ready?daysTo(t.ready):null, tot=t.ready&&t.start?Math.max(1,(day(t.ready)-day(t.start))/864e5):1, pct=d==null?0:Math.min(1,Math.max(0,1-d/tot));
     const rdy=d!=null&&d<=0;
-    out+=`<text x="${cx}" y="${ty+46}" text-anchor="middle" font-size="17" fill="#d9e1e8">${esc(t.stage)}</text>`;
+    out+=`<text x="${cx}" y="${ty+46}" text-anchor="middle" font-size="17" fill="#d9e1e8">${esc(t.vol!=null?`${+t.vol.toFixed(1)} bbl · ${(t.stage||'').replace(/^Batch /,'')}`:t.stage)}</text>`;
     out+=`<rect x="${cx-46}" y="${ty+56}" width="92" height="8" rx="4" fill="#2f363d"/><rect x="${cx-46}" y="${ty+56}" width="${92*pct}" height="8" rx="4" fill="${rdy?'#38f27a':'#e0a030'}"/>`;
     out+=`<text x="${cx}" y="${ty+84}" text-anchor="middle" font-size="18" font-weight="700" ${rdy?'class="blink"':''} fill="${rdy?'#38f27a':'#ffc04d'}" style="fill:${rdy?'#38f27a':'#ffc04d'}">${rdy?'READY TO PACKAGE':d==null?'No packaging date':`Package in ${d} d`}</text>`;
   } else out+=`<text x="${cx}" y="${ty+26}" text-anchor="middle" font-size="18" fill="#6c7782" style="fill:#6c7782">${esc(t.stage&&t.stage!=='Clean / empty'?t.stage.replace(/^Empty \((\w+)\)$/,(m,a)=>a[0].toUpperCase()+a.slice(1)+' · empty'):'Clean · available')}</text>`;
@@ -187,13 +190,16 @@ if(MODE==='live'&&!TANKS.length) out+=`<text x="${CX+CW/2}" y="500" text-anchor=
 
 /* ---------- taproom + walk-in ---------- */
 const RX=1482,RW=422;
-out+=panel(RX,78,RW,560,'On tap · taproom');
-out+=`<rect x="${RX+18}" y="128" width="${RW-36}" height="12" rx="6" fill="url(#ss)"/>`;
-TAPS.slice(0,17).forEach((b,i)=>{
-  const y=162+i*27.5;
-  out+=`<rect x="${RX+22}" y="${y-14}" width="8" height="20" rx="3" fill="#e0a030"/><text x="${RX+40}" y="${y+2}" font-size="20" font-weight="600">${esc(b)}</text><circle cx="${RX+RW-30}" cy="${y-4}" r="5" fill="#38f27a" class="blink" style="animation-delay:${(i%5)*.3}s"/>`;
-});
-out+=`<text x="${RX+18}" y="628" font-size="15" fill="#7d8893" style="fill:#7d8893">${esc(TAPS_ASOF)}</text>`;
+out+=panel(RX,78,RW,560,'On tap');
+{ let y=132; const sec=(title,list,col)=>{
+    out+=`<text x="${RX+20}" y="${y}" font-size="17" font-weight="700" letter-spacing="2" fill="${col}" style="fill:${col}">${title}</text><text x="${RX+RW-20}" y="${y}" text-anchor="end" font-size="15" fill="#7d8893" style="fill:#7d8893">${list.length} taps</text>`;
+    y+=8; out+=`<rect x="${RX+18}" y="${y}" width="${RW-36}" height="3" rx="1.5" fill="${col}" opacity=".6"/>`; y+=24;
+    list.forEach((b,i)=>{ const nm=b.replace(/-/g,' · ');
+      out+=`<rect x="${RX+22}" y="${y-14}" width="7" height="18" rx="3" fill="${col}"/><text x="${RX+38}" y="${y}" font-size="18" font-weight="600">${esc(nm.length>30?nm.slice(0,29)+'…':nm)}</text><circle cx="${RX+RW-30}" cy="${y-5}" r="5" fill="#38f27a" class="blink" style="animation-delay:${(i%5)*.3}s"/>`; y+=20.5; });
+    y+=10; };
+  const tr=(TAPS_V.taproom||[]).slice(0,16), fd=(TAPS_V.foundry||[]).slice(0,22-tr.length);
+  sec('TAPROOM',tr,'#e0a030'); sec('THE FOUNDRY',fd,'#7cc8ff'); }
+out+=`<text x="${RX+18}" y="628" font-size="15" fill="#7d8893" style="fill:#7d8893">${esc(TAPS_V_ASOF)}</text>`;
 out+=panel(RX,652,RW,320,'Walk-in · packaged');
 WALKIN.forEach((w,i)=>{
   const x=RX+18+(i%2)*((RW-48)/2+12), y=702+Math.floor(i/2)*124, bw=(RW-48)/2;
@@ -259,11 +265,12 @@ async function load(){
 }
 function apply(j){
     MODE='live';
-    TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',stage:t.beer?(t.stage||''):(t.stage||'Empty'),
+    TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',vol:t.volume_bbl==null?null:+t.volume_bbl,stage:t.beer?(t.stage||''):(t.stage||'Empty'),
       temp:t.temp_f==null?null:Math.round(+t.temp_f),fill:t.volume_bbl&&t.bbl?Math.min(1,+t.volume_bbl/+t.bbl):(t.beer?.85:0),start:d10(t.brewed_on),ready:d10(t.ready_on),c:colorFor(t.beer)}));
     const last=j.tanks.reduce((m,t)=>t.read_at>m?t.read_at:m,'');
     READ_NOTE=last?'Ollie · read '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
     if(j.taps.length){TAPS=j.taps.map(t=>t.beverage);const lp=j.taps.reduce((m,t)=>t.last_pour>m?t.last_pour:m,'');TAPS_ASOF='BeerSAVER · last pour '+lp.slice(5,10).replace('-','/');}
+    if(j.taps_venue&&j.taps_venue.length){TAPS_V={taproom:[],foundry:[]};j.taps_venue.forEach(t=>(TAPS_V[t.venue]||[]).push(t.beer));const ls=j.taps_venue.reduce((m,t)=>t.last_sold>m?t.last_sold:m,'');TAPS_V_ASOF='Toast · sold in the 3 days to '+String(ls).slice(5,10).replace('-','/');}
     const f=Object.fromEntries(j.walkin.map(w=>[w.format,w.units]));
     WALKIN=['½ bbl kegs','⅙ bbl kegs','12 oz cases','16 oz cases'].map(k=>({k,n:f[k]==null?null:Math.round(+f[k])}));
     BREW_DAY=j.brews.some(b=>d10(b.brew_on)===j.today);
