@@ -252,7 +252,7 @@ async function load(){
     const r=await fetch(FEED,{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
     const j=await r.json(); if(j.error) throw new Error(j.error);
     MODE='live';
-    TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',stage:t.beer?(t.stage||''):'Clean / empty',
+    TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',stage:t.beer?(t.stage||''):(t.stage||'Empty'),
       temp:t.temp_f==null?null:Math.round(+t.temp_f),fill:t.volume_bbl&&t.bbl?Math.min(1,+t.volume_bbl/+t.bbl):(t.beer?.85:0),start:d10(t.brewed_on),ready:d10(t.ready_on),c:colorFor(t.beer)}));
     const last=j.tanks.reduce((m,t)=>t.read_at>m?t.read_at:m,'');
     READ_NOTE=last?'Ollie · read '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
