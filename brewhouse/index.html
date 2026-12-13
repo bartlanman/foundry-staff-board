@@ -33,6 +33,8 @@ text{font-family:"Barlow Condensed",Arial Narrow,sans-serif;fill:#d9e1e8}
 .tick{animation:tk 60s linear infinite}
 @keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.flow.on,.bub,.imp.on,.blink,.tick{animation:none}}
+#fs{position:fixed;right:18px;bottom:18px;z-index:9;font:600 22px 'Barlow Condensed',sans-serif;color:#15171b;background:#e0a030;border:0;border-radius:10px;padding:14px 22px;box-shadow:0 4px 18px #0008;cursor:pointer}
+:fullscreen #fs,.isfs #fs{display:none}
 </style>
 </head>
 <body>
@@ -290,6 +292,23 @@ setTimeout(()=>location.reload(),6*3600e3);
 setInterval(tickTemps,700); tickTemps();
 clock(); setInterval(clock,15000);
 }
+</script>
+<button id="fs" type="button">⛶ Tap for full screen</button>
+<script>
+(function(){
+  const el=document.documentElement, btn=document.getElementById('fs');
+  let lock=null;
+  async function wake(){ try{ if('wakeLock' in navigator){ lock=await navigator.wakeLock.request('screen'); } }catch(e){} }
+  async function go(){
+    try{ if(!document.fullscreenElement){ await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'}); } }catch(e){}
+    wake();
+  }
+  btn.addEventListener('click',e=>{e.stopPropagation();go();});
+  document.addEventListener('click',()=>{ if(!document.fullscreenElement) go(); });
+  document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('isfs',!!document.fullscreenElement));
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
+  if(new URLSearchParams(location.search).has('kiosk')) btn.style.display='none';
+})();
 </script>
 </body>
 </html>
