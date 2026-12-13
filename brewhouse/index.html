@@ -202,7 +202,7 @@ out+=`<text x="${RX+18}" y="958" font-size="15" fill="#e0a030" style="fill:#e0a0
 /* ---------- ticker: next to package ---------- */
 const next=TANKS.filter(t=>t.beer&&t.ready).map(t=>({t,d:daysTo(t.ready)})).sort((a,b)=>a.d-b.d);
 const item=n=>`${n.t.beer} (${n.t.id}) ${n.d<=0?'ready now':`in ${n.d} d`}`;
-const sep='\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0';const line=next.map(item).join(sep);
+const sep='\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0';const line=next.length?next.map(item).join(sep):'Waiting for Ollie packaging dates';
 out+=`<rect y="984" width="1920" height="96" fill="#0d0f12"/><rect y="984" width="1920" height="2" fill="#2f363d"/>
 <text x="28" y="1042" font-size="26" font-weight="700" fill="#e0a030" style="fill:#e0a030">NEXT TO PACKAGE</text>
 <clipPath id="tk"><rect x="250" y="990" width="1660" height="80"/></clipPath>
