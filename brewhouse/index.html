@@ -39,7 +39,7 @@ text{font-family:"Barlow Condensed",Arial Narrow,sans-serif;fill:#d9e1e8}
 // Tank positions follow the floor plan (rotated so the brewhouse sits on the left).
 // Contents below are SAMPLE until Ollie is connected.
 const FEED='https://didvhuehpblgbvunoayu.supabase.co/functions/v1/brewhouse-board';
-let MODE='sample', READ_NOTE='', BREW_DAY=true;
+let MODE='sample', READ_NOTE='', BREW_DAY=false;
 const SAMPLE_TANKS=[
  {id:'FV1',row:0,col:0,bbl:40,beer:'Our Daily Pils',stage:'Lagering',temp:33,fill:.92,start:'2026-11-24',ready:'2026-12-19',c:'#f2cf5b'},
  {id:'FV2',row:0,col:1,bbl:40,beer:'Bask',stage:'Fermenting',temp:66,fill:.9,start:'2026-12-08',ready:'2026-12-22',c:'#e9a23b'},
@@ -66,6 +66,8 @@ const SAMPLE_TANKS=[
 let TAPS=['Our Daily Pils','The Hornig Lager','Golden Child Bask IPA','Bask','Gringo','The 6th Lord IPA','Tart Up','Baby Bask IPA','Waynesbeeroh','Brujula Mexican Lager','Zealandia IPA','Tavern Ale','Kona Big Wave','Falcon Smash Triple Crossing','Tavern Brown Ale','Mayor of Munich','Kolsch'];
 let TAPS_ASOF='BeerSAVER pours Dec 9 to 11';
 let TANKS=SAMPLE_TANKS;
+// Last Ollie read baked in (Dec 12, 2026, 8:54 PM ET), shown where the live feed can't be reached (Claude preview).
+const SNAPSHOT={"generated":"2026-12-13T01:54:16Z","tanks":[{"tank":"FV1","kind":"fermenter","bbl":40,"beer":"Bask","stage":"Batch #163","volume_bbl":40.2,"temp_f":null,"brewed_on":"2026-12-01","ready_on":"2026-12-28","pos_row":0,"pos_col":0,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV2","kind":"fermenter","bbl":40,"beer":"Bask","stage":"Batch #159","volume_bbl":39.9,"temp_f":null,"brewed_on":"2026-11-12","ready_on":"2026-12-12","pos_row":0,"pos_col":1,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV3","kind":"fermenter","bbl":40,"beer":"Baby Bask","stage":"Batch #162","volume_bbl":44.4,"temp_f":null,"brewed_on":"2026-11-24","ready_on":"2026-12-21","pos_row":0,"pos_col":2,"read_at":"2026-12-13T01:54:16Z"},{"tank":"FV4","kind":"fermenter","bbl":60,"beer":null,"stage":"Empty (clean)","pos_row":0,"pos_col":3},{"tank":"FV5","kind":"fermenter","bbl":60,"beer":null,"stage":"Empty (dirty)","pos_row":0,"pos_col":4},{"tank":"Brite 3","kind":"brite","bbl":7,"beer":null,"stage":"Empty (clean)","pos_row":0,"pos_col":6},{"tank":"FV7","kind":"fermenter","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":1,"pos_col":1},{"tank":"FV8","kind":"fermenter","bbl":40,"beer":"Ready Set Session","stage":"Batch #160","volume_bbl":21.3,"brewed_on":"2026-11-17","ready_on":"2026-12-18","pos_row":1,"pos_col":2},{"tank":"FV9","kind":"fermenter","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":1,"pos_col":3},{"tank":"FV10","kind":"fermenter","bbl":60,"beer":"6th Lord IPA","stage":"Batch #164","volume_bbl":45.5,"brewed_on":"2026-12-03","ready_on":"2026-12-30","pos_row":1,"pos_col":4},{"tank":"FV11","kind":"fermenter","bbl":60,"beer":"6th Lord IPA","stage":"Batch #158","volume_bbl":44.06,"brewed_on":"2026-11-10","ready_on":"2026-12-12","pos_row":1,"pos_col":5},{"tank":"Brite 1","kind":"brite","bbl":40,"beer":null,"stage":"Empty (dirty)","pos_row":2,"pos_col":0},{"tank":"Brite 2","kind":"brite","bbl":60,"beer":"The Hornig","stage":"Brite","volume_bbl":28.07,"brewed_on":"2026-09-30","ready_on":null,"pos_row":2,"pos_col":1},{"tank":"FV12","kind":"fermenter","bbl":20,"beer":null,"stage":"Empty (dirty)","pos_row":2,"pos_col":2},{"tank":"FV13","kind":"fermenter","bbl":20,"beer":"Basic Ought","stage":"Batch #152","volume_bbl":22,"brewed_on":"2026-10-13","ready_on":"2026-12-12","pos_row":2,"pos_col":3},{"tank":"FV14","kind":"fermenter","bbl":20,"beer":null,"stage":"Empty (clean)","pos_row":2,"pos_col":4},{"tank":"Lager Boi","kind":"fermenter","bbl":60,"beer":"Our Daily Pils","stage":"Batch #161","volume_bbl":67.9,"brewed_on":"2026-11-18","ready_on":"2026-12-30","pos_row":2,"pos_col":5}],"taps":[],"walkin":[{"format":"½ bbl kegs","units":83},{"format":"⅙ bbl kegs","units":4}],"brews":[{"brew_on":"2026-12-15"},{"brew_on":"2026-12-16"}]};
 // Walk-in packaged stock: SAMPLE until Ollie / QuickBooks counts are wired.
 let WALKIN=[{k:'½ bbl kegs',n:42},{k:'⅙ bbl kegs',n:67},{k:'12 oz cases',n:118},{k:'16 oz cases',n:86}];
 
@@ -168,7 +170,7 @@ TANKS.forEach((t,i)=>{
   out+=v.s;
   if(t.temp!=null) out+=readout(cx-31,top+w*.16+h*.32,`${t.temp}°F`,null,62,t.temp<40?'#7cc8ff':'#38f27a');
   const ty=y0+170;
-  out+=`<text x="${cx}" y="${ty}" text-anchor="middle" font-size="17" fill="#9aa6b1" style="fill:#9aa6b1">${esc(t.id)} · ${t.bbl} bbl${t.brite?' brite':''}</text>`;
+  out+=`<text x="${cx}" y="${ty}" text-anchor="middle" font-size="17" fill="#9aa6b1" style="fill:#9aa6b1">${esc(t.id)} · ${t.bbl} bbl${t.brite&&!/brite/i.test(t.id)?' brite':''}</text>`;
   if(t.beer){
     const name=t.beer.length>15?t.beer.slice(0,14)+'…':t.beer;
     out+=`<text x="${cx}" y="${ty+24}" text-anchor="middle" font-size="19" font-weight="700" fill="${t.c}" style="fill:${t.c}">${esc(name)}</text>`;
@@ -251,6 +253,11 @@ async function load(){
   try{
     const r=await fetch(FEED,{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
     const j=await r.json(); if(j.error) throw new Error(j.error);
+    apply(j);
+  }catch(e){ apply(SNAPSHOT); READ_NOTE='Ollie · snapshot '+READ_NOTE.replace('Ollie · read ',''); }
+  render(); applyStep(); tickTemps(); clock();
+}
+function apply(j){
     MODE='live';
     TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',stage:t.beer?(t.stage||''):(t.stage||'Empty'),
       temp:t.temp_f==null?null:Math.round(+t.temp_f),fill:t.volume_bbl&&t.bbl?Math.min(1,+t.volume_bbl/+t.bbl):(t.beer?.85:0),start:d10(t.brewed_on),ready:d10(t.ready_on),c:colorFor(t.beer)}));
@@ -260,9 +267,9 @@ async function load(){
     const f=Object.fromEntries(j.walkin.map(w=>[w.format,w.units]));
     WALKIN=['½ bbl kegs','⅙ bbl kegs','12 oz cases','16 oz cases'].map(k=>({k,n:f[k]==null?null:Math.round(+f[k])}));
     BREW_DAY=j.brews.some(b=>d10(b.brew_on)===j.today);
-  }catch(e){ /* not reachable (e.g. inside the Claude viewer): keep sample data */ }
-  render(); applyStep(); tickTemps(); clock();
 }
+
+apply(SNAPSHOT); READ_NOTE='Ollie · snapshot '+READ_NOTE.replace('Ollie · read ','');
 render(); applyStep();
 load(); setInterval(load,5*60e3);
 setInterval(applyStep,9000);
