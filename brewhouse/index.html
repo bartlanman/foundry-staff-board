@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brewhouse live board</title>
+<meta name="claude:search" content="A full-screen animated brewery control-room board for a landscape TV. Stainless brewhouse vessels with flowing pipes, a cellar of fermenters and brite tanks showing each beer and days until packaging, the taproom tap list and packaged stock in the walk-in. Looks like an industrial SCADA or HMI screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#15181c;overflow:hidden}
+svg{display:block;width:100vw;height:100vh}
+text{font-family:"Barlow Condensed",Arial Narrow,sans-serif;fill:#d9e1e8}
+.mono{font-family:"Share Tech Mono",ui-monospace,monospace}
+.flow{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:10 14;opacity:.25;transition:opacity .6s}
+.flow.on{opacity:1;animation:run 1s linear infinite}
+.pipe{fill:none;stroke:#8d969e;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.pipe2{fill:none;stroke:#c9d1d8;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+@keyframes run{to{stroke-dashoffset:-24}}
+.bub{animation:rise 3.2s linear infinite}
+@keyframes rise{from{transform:translateY(0);opacity:.9}to{transform:translateY(-70px);opacity:0}}
+.imp{transform-box:fill-box;transform-origin:center}
+.imp.on{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.blink{animation:bl 1.6s steps(2) infinite}
+@keyframes bl{50%{opacity:.25}}
+.tick{animation:tk 60s linear infinite}
+@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.flow.on,.bub,.imp.on,.blink,.tick{animation:none}}
+</style>
+</head>
+<body>
+<svg id="hmi" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Brewhouse live board"></svg>
+<script>
+{
+/* ---------- DATA (the build swaps this block for live reads; see PRD-003) ---------- */
+// Tank positions follow the floor plan (rotated so the brewhouse sits on the left).
+// Contents below are SAMPLE until Ollie is connected.
+const FEED='https://didvhuehpblgbvunoayu.supabase.co/functions/v1/brewhouse-board';
+let MODE='sample', READ_NOTE='', BREW_DAY=true;
+const SAMPLE_TANKS=[
+ {id:'FV1',row:0,col:0,bbl:40,beer:'Our Daily Pils',stage:'Lagering',temp:33,fill:.92,start:'2026-11-24',ready:'2026-12-19',c:'#f2cf5b'},
+ {id:'FV2',row:0,col:1,bbl:40,beer:'Bask',stage:'Fermenting',temp:66,fill:.9,start:'2026-12-08',ready:'2026-12-22',c:'#e9a23b'},
+ {id:'FV3',row:0,col:2,bbl:40,beer:'Baby Bask IPA',stage:'Dry hop',temp:64,fill:.88,start:'2026-12-02',ready:'2026-12-16',c:'#f0b24a'},
+ {id:'FV4',row:0,col:3,bbl:60,beer:'The Hornig Lager',stage:'Fermenting',temp:50,fill:.9,start:'2026-12-10',ready:'2027-01-08',c:'#e6b443'},
+ {id:'FV5',row:0,col:4,bbl:60,beer:'',stage:'Clean / empty',temp:null,fill:0,c:'#888'},
+ {id:'—',row:0,col:5,bbl:0,open:true},
+ {id:'FV6',row:1,col:0,bbl:40,beer:'Golden Child Bask IPA',stage:'Crashing',temp:34,fill:.87,start:'2026-11-28',ready:'2026-12-15',c:'#f3c04f'},
+ {id:'FV7',row:1,col:1,bbl:40,beer:'Tart Up',stage:'Fermenting',temp:68,fill:.85,start:'2026-12-06',ready:'2026-12-20',c:'#e0705a'},
+ {id:'FV8',row:1,col:2,bbl:40,beer:'Waynesbeeroh',stage:'Conditioning',temp:58,fill:.9,start:'2026-11-30',ready:'2026-12-17',c:'#d9963a'},
+ {id:'FV9',row:1,col:3,bbl:40,beer:'',stage:'Clean / empty',temp:null,fill:0,c:'#888'},
+ {id:'FV10',row:1,col:4,bbl:60,beer:'Mayor of Munich',stage:'Lagering',temp:32,fill:.93,start:'2026-11-18',ready:'2026-12-18',c:'#c8741f'},
+ {id:'FV11',row:1,col:5,bbl:60,beer:'Our Daily Pils',stage:'Fermenting',temp:52,fill:.9,start:'2026-12-11',ready:'2027-01-09',c:'#f2cf5b'},
+ {id:'BT1',row:2,col:0,bbl:40,brite:true,beer:'Tavern Brown Ale',stage:'Carbonating',temp:32,fill:.8,start:'2026-12-11',ready:'2026-12-14',c:'#7b3f1c'},
+ {id:'BT2',row:2,col:1,bbl:60,brite:true,beer:'The Hornig Lager',stage:'Ready to package',temp:31,fill:.86,start:'2026-12-09',ready:'2026-12-13',c:'#e6b443'},
+ {id:'FV12',row:2,col:2,bbl:20,beer:'Kolsch',stage:'Fermenting',temp:60,fill:.9,start:'2026-12-09',ready:'2026-12-30',c:'#f5dd7c'},
+ {id:'FV13',row:2,col:3,bbl:20,beer:'Gringo',stage:'Conditioning',temp:55,fill:.82,start:'2026-11-29',ready:'2026-12-16',c:'#ecc35a'},
+ {id:'FV14',row:2,col:4,bbl:20,beer:'',stage:'Clean / empty',temp:null,fill:0,c:'#888'},
+ {id:'FV15',row:2,col:5,bbl:60,beer:'Bask',stage:'Fermenting',temp:67,fill:.9,start:'2026-12-12',ready:'2026-12-26',c:'#e9a23b'},
+ {id:'FV16',row:0,col:6,bbl:60,beer:'Baby Bask IPA',stage:'Fermenting',temp:66,fill:.9,start:'2026-12-10',ready:'2026-12-24',c:'#f0b24a'},
+ {id:'FV17',row:1,col:6,bbl:60,beer:'',stage:'Clean / empty',temp:null,fill:0,c:'#888'}
+];
+// From BeerSAVER pours, Dec 9 to Dec 11, 2026 (Foundry Data public.beersaver_pours). Real.
+let TAPS=['Our Daily Pils','The Hornig Lager','Golden Child Bask IPA','Bask','Gringo','The 6th Lord IPA','Tart Up','Baby Bask IPA','Waynesbeeroh','Brujula Mexican Lager','Zealandia IPA','Tavern Ale','Kona Big Wave','Falcon Smash Triple Crossing','Tavern Brown Ale','Mayor of Munich','Kolsch'];
+let TAPS_ASOF='BeerSAVER pours Dec 9 to 11';
+let TANKS=SAMPLE_TANKS;
+// Walk-in packaged stock: SAMPLE until Ollie / QuickBooks counts are wired.
+let WALKIN=[{k:'½ bbl kegs',n:42},{k:'⅙ bbl kegs',n:67},{k:'12 oz cases',n:118},{k:'16 oz cases',n:86}];
+
+/* ---------- helpers ---------- */
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('hmi');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=new Date(); today.setHours(0,0,0,0);
+const day=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const daysTo=s=>Math.round((day(s)-today)/864e5);
+function render(){
+let out='';
+const readout=(x,y,txt,id,w=78,col='#38f27a')=>`<rect x="${x}" y="${y}" width="${w}" height="26" rx="3" fill="#050607" stroke="#3a4148"/><text ${id?`id="${id}"`:''} x="${x+w-6}" y="${y+19}" text-anchor="end" class="mono" font-size="18" fill="${col}" style="fill:${col}">${txt}</text>`;
+const valve=(x,y,id)=>`<g id="${id}" transform="translate(${x},${y})"><path d="M-9-7L9 7V-7L-9 7Z" fill="#5d666e" stroke="#c9d1d8" stroke-width="1.5"/><rect x="-6" y="-24" width="12" height="13" rx="2" fill="#b3262a" class="vh"/><line x1="0" y1="-11" x2="0" y2="0" stroke="#c9d1d8" stroke-width="2"/></g>`;
+const pump=(x,y,id)=>`<g transform="translate(${x},${y})"><circle r="20" fill="url(#ss)" stroke="#59616a" stroke-width="2"/><g class="imp" id="${id}"><path d="M0-13L4 0 0 13-4 0Z M-13 0L0-4 13 0 0 4Z" fill="#3a4148"/></g><rect x="-26" y="18" width="52" height="8" fill="#4a525a"/></g>`;
+
+/* vessel: cylinder with dome, optional cone (FV) or dish (brite / brewhouse) */
+function vessel({cx,top,w,h,cone=0,dish=10,legs=40,fill=0,color='#e9a23b',bubbles=false,idp,label}){
+  const x0=cx-w/2,x1=cx+w/2,dome=w*.16,bot=top+dome+h;
+  const shell=`M${x0},${top+dome} Q${x0},${top} ${cx},${top} Q${x1},${top} ${x1},${top+dome} L${x1},${bot} `+
+    (cone?`L${cx+8},${bot+cone} L${cx-8},${bot+cone} L${x0},${bot} Z`:`Q${x1},${bot+dish} ${cx},${bot+dish} Q${x0},${bot+dish} ${x0},${bot} Z`);
+  const low=bot+(cone||dish), span=low-(top+dome);
+  const lvl=low-span*fill;
+  let s=`<g>`;
+  // legs
+  for(const lx of [x0+6,cx,x1-6]) s+=`<line x1="${lx}" y1="${bot-4}" x2="${lx+(lx<cx?-6:lx>cx?6:0)}" y2="${low+legs}" stroke="#7f8890" stroke-width="5"/>`;
+  s+=`<path d="${shell}" fill="url(#ss)" stroke="#59616a" stroke-width="2"/>`;
+  if(fill>0){
+    const cid='c'+idp;
+    s+=`<clipPath id="${cid}"><path d="${shell}"/></clipPath><g clip-path="url(#${cid})"><rect id="${idp}lv" data-low="${low}" data-span="${span}" style="transition:y 4s,height 4s" x="${x0}" y="${lvl}" width="${w}" height="${low-lvl+2}" fill="${color}" opacity=".62"/><rect x="${x0}" y="${lvl}" width="${w}" height="3" fill="#fff" opacity=".35"/>`;
+    if(bubbles) for(let i=0;i<7;i++){const bx=x0+10+((i*37)%(w-20)),by=low-6-((i*29)%30);s+=`<circle class="bub" style="animation-delay:${(i*.45).toFixed(2)}s" cx="${bx}" cy="${by}" r="${2+i%3}" fill="#fff" opacity=".7"/>`;}
+    s+=`</g>`;
+  }
+  // highlight + jacket bands
+  s+=`<rect x="${x0+w*.18}" y="${top+dome+6}" width="${w*.07}" height="${h-12}" fill="#fff" opacity=".28"/>`;
+  s+=`<rect x="${x0}" y="${top+dome+h*.18}" width="${w}" height="4" fill="#6f7a84" opacity=".7"/><rect x="${x0}" y="${top+dome+h*.7}" width="${w}" height="4" fill="#6f7a84" opacity=".7"/>`;
+  if(label) s+=`<text x="${cx}" y="${top+dome+22}" text-anchor="middle" font-size="18" font-weight="700" fill="#1c2329" style="fill:#1c2329">${label}</text>`;
+  s+=`</g>`;
+  return {s,low,bot,top,dome,x0,x1};
+}
+
+/* ---------- defs + frame ---------- */
+out+=`<defs>
+<linearGradient id="ss" x1="0" x2="1"><stop offset="0" stop-color="#5f6770"/><stop offset=".18" stop-color="#d7dee4"/><stop offset=".38" stop-color="#f6f8fa"/><stop offset=".6" stop-color="#aeb7bf"/><stop offset=".85" stop-color="#e3e8ec"/><stop offset="1" stop-color="#6b737b"/></linearGradient>
+<linearGradient id="pan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22272d"/><stop offset="1" stop-color="#1a1e23"/></linearGradient>
+</defs>`;
+out+=`<rect width="1920" height="1080" fill="#15181c"/>`;
+const panel=(x,y,w,h,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#pan)" stroke="#2f363d"/><rect x="${x}" y="${y}" width="${w}" height="34" rx="8" fill="#2a3138"/><text x="${x+16}" y="${y+25}" font-size="22" font-weight="700" letter-spacing=".5">${t}</text>`;
+// header
+out+=`<rect width="1920" height="64" fill="#0d0f12"/><rect y="62" width="1920" height="2" fill="#e0a030"/>
+<text x="28" y="44" font-size="34" font-weight="700">Basic City Beer Co.</text><text x="300" y="44" font-size="30" font-weight="500" fill="#9aa6b1" style="fill:#9aa6b1">Brewhouse · Cellar · Taproom</text>
+<circle cx="1020" cy="32" r="8" fill="#38f27a" class="blink"/><text x="1036" y="41" font-size="24" font-weight="600" fill="#38f27a" style="fill:#38f27a">RUNNING</text>
+<text id="step" x="1160" y="41" font-size="24" font-weight="600" fill="#ffc04d" style="fill:#ffc04d"></text>
+<text id="clock" x="1892" y="44" text-anchor="end" class="mono" font-size="30"></text>`;
+
+/* ---------- brewhouse ---------- */
+out+=panel(16,78,622,894,'Brewhouse · 20 bbl');
+// steam + water headers
+out+=`<path class="pipe" d="M40,128 H610"/><path class="flow on" id="fSteam" d="M40,128 H610" stroke="#e5484d"/>
+<rect x="520" y="116" width="96" height="24" rx="4" fill="#b3262a"/><text x="568" y="134" text-anchor="middle" font-size="17" font-weight="700">STEAM</text>`;
+const HLT=vessel({cx:130,top:168,w:150,h:250,dish:14,legs:30,fill:.78,color:'#ff7b3a',idp:'hlt',label:'HLT'});
+const CLT=vessel({cx:320,top:168,w:150,h:250,dish:14,legs:30,fill:.7,color:'#4aa8ff',idp:'clt',label:'CLT'});
+const LAU=vessel({cx:110,top:560,w:150,h:150,dish:18,legs:46,fill:.02,color:'#c98a2e',idp:'lau',label:'LAUTER'});
+const MK =vessel({cx:300,top:560,w:150,h:150,dish:18,legs:46,fill:.02,color:'#c98a2e',idp:'mk',label:'MASH / KETTLE'});
+const WP =vessel({cx:490,top:600,w:130,h:120,dish:16,legs:46,fill:.02,color:'#b8782a',idp:'wp',label:'WHIRLPOOL'});
+// pipes under vessels (drawn first)
+const P=(id,d,col)=>`<path class="pipe" d="${d}"/><path class="pipe2" d="${d}"/><path class="flow" id="${id}" d="${d}" stroke="${col}"/>`;
+out+=P('fHot','M130,450 V500 H230 V560','#ff7b3a');            // HLT -> mash
+out+=P('fSteamJ','M195,128 V250 H205','#e5484d');                 // steam -> HLT jackets
+out+=P('fCold','M320,450 V480 H560 V420','#4aa8ff');             // CLT -> HX cold side
+out+=P('fMashLaut','M270,760 V860 H160 V738','#c98a2e');          // mash -> lauter (pump 1)
+out+=P('fLautKet','M110,760 V880 H330 V738','#d99a3a');           // lauter -> kettle
+out+=P('fKetWp','M330,760 V900 H490 V760','#b8782a');             // kettle -> whirlpool (pump 2)
+out+=P('fWpHx','M520,760 V820 H585 V520','#b8782a');              // whirlpool -> HX
+out+=P('fKO','M600,450 V420 H638','#f0c060');                      // HX -> cellar
+out+=HLT.s+CLT.s+LAU.s+MK.s+WP.s;
+// plate heat exchanger
+out+=`<g transform="translate(560,420)"><rect width="50" height="110" rx="4" fill="url(#ss)" stroke="#59616a" stroke-width="2"/>${Array.from({length:9},(_,i)=>`<line x1="8" x2="42" y1="${14+i*10}" y2="${14+i*10}" stroke="#59616a" stroke-width="3"/>`).join('')}</g><text x="585" y="550" text-anchor="middle" font-size="16" fill="#9aa6b1" style="fill:#9aa6b1">HX</text>`;
+out+=pump(215,860,'p1')+pump(410,900,'p2');
+out+=valve(230,520,'v1')+valve(440,480,'v2')+valve(160,800,'v3')+valve(330,820,'v4')+valve(585,700,'v5');
+// readouts
+out+=readout(92,300,'--.-°F','tHLT')+readout(282,300,'--.-°F','tCLT');
+out+=readout(72,640,'--.-°F','tLAU')+readout(262,640,'--.-°F','tMK')+readout(452,672,'--.-°F','tWP',72);
+out+=readout(470,380,'--.-°F','tKO',72,'#ffc04d');
+out+=`<text x="506" y="374" font-size="15" fill="#9aa6b1" style="fill:#9aa6b1">KNOCK-OUT</text>`;
+out+=`<text x="30" y="958" font-size="15" fill="#7d8893" style="fill:#7d8893">Layout per Deutsche Beverage drawings · brew cycle runs on brew days from Ollie</text>`;
+
+/* ---------- cellar ---------- */
+const CX=654,CW=812;
+out+=panel(CX,78,CW,894,'Cellar · what’s in each tank');
+out+=`<path class="pipe" d="M${CX+10},962 H${CX+CW-10}" stroke="#2f6fb0"/><path class="flow on" d="M${CX+10},962 H${CX+CW-10}" stroke="#4aa8ff"/><text x="${CX+CW-16}" y="955" text-anchor="end" font-size="15" fill="#4aa8ff" style="fill:#4aa8ff">GLYCOL</text>`;
+const colW=CW/7, rowH=286;
+TANKS.forEach((t,i)=>{
+  const cx=CX+colW*t.col+colW/2, y0=122+rowH*t.row;
+  if(t.open){out+=`<text x="${cx}" y="${y0+120}" text-anchor="middle" font-size="16" fill="#59616a" style="fill:#59616a">open position</text>`;return;}
+  const sc={20:.62,40:.82,60:1}[t.bbl]||.8;
+  const w=72*Math.sqrt(sc)+10, h=104*sc;
+  const top=y0+(150-(h+w*.16+(t.brite?12:34)))-6;
+  const live=t.stage==='Fermenting';
+  const v=vessel({cx,top,w,h,cone:t.brite?0:34,dish:12,legs:14,fill:t.fill,color:t.c,bubbles:live,idp:'t'+i});
+  out+=v.s;
+  if(t.temp!=null) out+=readout(cx-31,top+w*.16+h*.32,`${t.temp}°F`,null,62,t.temp<40?'#7cc8ff':'#38f27a');
+  const ty=y0+170;
+  out+=`<text x="${cx}" y="${ty}" text-anchor="middle" font-size="17" fill="#9aa6b1" style="fill:#9aa6b1">${esc(t.id)} · ${t.bbl} bbl${t.brite?' brite':''}</text>`;
+  if(t.beer){
+    const name=t.beer.length>15?t.beer.slice(0,14)+'…':t.beer;
+    out+=`<text x="${cx}" y="${ty+24}" text-anchor="middle" font-size="19" font-weight="700" fill="${t.c}" style="fill:${t.c}">${esc(name)}</text>`;
+    const d=t.ready?daysTo(t.ready):null, tot=t.ready&&t.start?Math.max(1,(day(t.ready)-day(t.start))/864e5):1, pct=d==null?0:Math.min(1,Math.max(0,1-d/tot));
+    const rdy=d!=null&&d<=0;
+    out+=`<text x="${cx}" y="${ty+46}" text-anchor="middle" font-size="17" fill="#d9e1e8">${esc(t.stage)}</text>`;
+    out+=`<rect x="${cx-46}" y="${ty+56}" width="92" height="8" rx="4" fill="#2f363d"/><rect x="${cx-46}" y="${ty+56}" width="${92*pct}" height="8" rx="4" fill="${rdy?'#38f27a':'#e0a030'}"/>`;
+    out+=`<text x="${cx}" y="${ty+84}" text-anchor="middle" font-size="18" font-weight="700" ${rdy?'class="blink"':''} fill="${rdy?'#38f27a':'#ffc04d'}" style="fill:${rdy?'#38f27a':'#ffc04d'}">${rdy?'READY TO PACKAGE':d==null?'No packaging date':`Package in ${d} d`}</text>`;
+  } else out+=`<text x="${cx}" y="${ty+26}" text-anchor="middle" font-size="18" fill="#6c7782" style="fill:#6c7782">Clean · available</text>`;
+});
+out+=`<text x="${CX+colW*6+colW/2}" y="${122+rowH*2+60}" text-anchor="middle" font-size="15" fill="#7d8893" style="fill:#7d8893">production floor</text>`;
+out+=`<text x="${CX+CW-16}" y="103" text-anchor="end" font-size="17" fill="${MODE==='live'?'#7d8893':'#e0a030'}" style="fill:${MODE==='live'?'#7d8893':'#e0a030'}">${esc(MODE==='live'?READ_NOTE:'Sample contents until Ollie is connected')}</text>`;
+if(MODE==='live'&&!TANKS.length) out+=`<text x="${CX+CW/2}" y="500" text-anchor="middle" font-size="30" fill="#ffc04d" style="fill:#ffc04d">Waiting for the first Ollie tank read</text>`;
+
+/* ---------- taproom + walk-in ---------- */
+const RX=1482,RW=422;
+out+=panel(RX,78,RW,560,'On tap · taproom');
+out+=`<rect x="${RX+18}" y="128" width="${RW-36}" height="12" rx="6" fill="url(#ss)"/>`;
+TAPS.slice(0,17).forEach((b,i)=>{
+  const y=162+i*27.5;
+  out+=`<rect x="${RX+22}" y="${y-14}" width="8" height="20" rx="3" fill="#e0a030"/><text x="${RX+40}" y="${y+2}" font-size="20" font-weight="600">${esc(b)}</text><circle cx="${RX+RW-30}" cy="${y-4}" r="5" fill="#38f27a" class="blink" style="animation-delay:${(i%5)*.3}s"/>`;
+});
+out+=`<text x="${RX+18}" y="628" font-size="15" fill="#7d8893" style="fill:#7d8893">${esc(TAPS_ASOF)}</text>`;
+out+=panel(RX,652,RW,320,'Walk-in · packaged');
+WALKIN.forEach((w,i)=>{
+  const x=RX+18+(i%2)*((RW-48)/2+12), y=702+Math.floor(i/2)*124, bw=(RW-48)/2;
+  out+=`<rect x="${x}" y="${y}" width="${bw}" height="110" rx="6" fill="#0f1215" stroke="#2f363d"/><text x="${x+14}" y="${y+30}" font-size="20" fill="#9aa6b1" style="fill:#9aa6b1">${esc(w.k)}</text><text x="${x+14}" y="${y+88}" class="mono" font-size="${w.n==null?30:52}" fill="${w.n==null?'#6c7782':'#38f27a'}" style="fill:${w.n==null?'#6c7782':'#38f27a'}">${w.n==null?'no data':esc(w.n)}</text>`;
+});
+out+=`<text x="${RX+18}" y="958" font-size="15" fill="#e0a030" style="fill:#e0a030">${MODE==='live'?'Ollie finished goods':'Sample counts until Ollie is wired'}</text>`;
+
+/* ---------- ticker: next to package ---------- */
+const next=TANKS.filter(t=>t.beer&&t.ready).map(t=>({t,d:daysTo(t.ready)})).sort((a,b)=>a.d-b.d);
+const item=n=>`${n.t.beer} (${n.t.id}) ${n.d<=0?'ready now':`in ${n.d} d`}`;
+const sep='\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0';const line=next.map(item).join(sep);
+out+=`<rect y="984" width="1920" height="96" fill="#0d0f12"/><rect y="984" width="1920" height="2" fill="#2f363d"/>
+<text x="28" y="1042" font-size="26" font-weight="700" fill="#e0a030" style="fill:#e0a030">NEXT TO PACKAGE</text>
+<clipPath id="tk"><rect x="250" y="990" width="1660" height="80"/></clipPath>
+<g clip-path="url(#tk)"><g class="tick"><text x="260" y="1042" font-size="28" font-weight="600">${esc(line+sep+line+sep)}</text></g></g>`;
+svg.innerHTML=out;
+}
+
+/* ---------- brew-cycle animation ---------- */
+const STEPS=[
+ {n:'Heating strike water',on:['fSteamJ'],v:['v1'],t:{tHLT:[150,170]}},
+ {n:'Mash in',on:['fHot'],v:['v1'],p:[],t:{tMK:[148,152],tHLT:[168,170]},fill:{mklv:.5}},
+ {n:'Mash rest 60 min',on:[],t:{tMK:[152,152]},fill:{mklv:.55}},
+ {n:'Vorlauf and lauter',on:['fMashLaut','fLautKet'],v:['v3'],p:['p1'],t:{tLAU:[150,168],tMK:[150,168]},fill:{laulv:.6,mklv:.3}},
+ {n:'Boil 60 min',on:[],t:{tMK:[208,212]},fill:{mklv:.7,laulv:.1}},
+ {n:'Whirlpool',on:['fKetWp'],v:['v4'],p:['p2'],t:{tWP:[205,200],tMK:[200,190]},fill:{wplv:.75,mklv:.1}},
+ {n:'Knock-out to cellar',on:['fWpHx','fCold','fKO'],v:['v2','v5'],p:['p2'],t:{tKO:[66,64],tWP:[198,190]},fill:{wplv:.2}}
+];
+const temps={tHLT:168,tCLT:38,tLAU:72,tMK:72,tWP:72,tKO:0};
+const target={...temps};
+let si=0;
+const STANDBY={n:'Standby',on:[],t:{tMK:[60,60],tLAU:[60,60],tWP:[60,60]}};
+function applyStep(){
+  const s=BREW_DAY?STEPS[si]:STANDBY;
+  const st=document.getElementById('step'); if(st) st.textContent=(BREW_DAY?'Brew day · ':'Brewhouse · ')+s.n;
+  document.querySelectorAll('.flow:not(#fSteam)').forEach(f=>f.classList.toggle('on',(s.on||[]).includes(f.id)||f.closest('[data-keep]')));
+  document.querySelectorAll('.imp').forEach(p=>p.classList.toggle('on',(s.p||[]).includes(p.id)));
+  document.querySelectorAll('.vh').forEach(h=>{const open=(s.v||[]).includes(h.parentNode.id);h.setAttribute('fill',open?'#2bbf5a':'#b3262a')});
+  for(const [k,[a,b]] of Object.entries(s.t||{})){temps[k]=a;target[k]=b}
+  for(const [k,f] of Object.entries(s.fill||{})){const r=document.getElementById(k);if(!r)continue;const low=+r.dataset.low,sp=+r.dataset.span,y=low-sp*f;r.style.y=y+'px';r.style.height=(low-y+2)+'px'}
+  si=(si+1)%STEPS.length;
+}
+// cellar glycol line stays on
+document.querySelectorAll('#hmi > path.flow').forEach(f=>{if(!f.id)f.dataset.keep=1});
+function tickTemps(){
+  for(const k in temps){
+    temps[k]+= (target[k]-temps[k])*.08 + (Math.random()-.5)*.12;
+    const el=document.getElementById(k); if(!el) continue;
+    el.textContent= k==='tKO' && !document.getElementById('fKO').classList.contains('on') ? '--.-°F' : temps[k].toFixed(1)+'°F';
+  }
+}
+function clock(){const d=new Date();document.getElementById('clock').textContent=d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})+'  '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+const COLORS=[[/pils|kolsch|kölsch|helles|light/i,'#f2cf5b'],[/lager|munich|fest|marzen|märzen/i,'#e0a53a'],[/brown|porter|stout|dark|schwarz/i,'#7b3f1c'],[/tart|sour|gose|berliner|fruit/i,'#e0705a'],[/ipa|pale|hop|bask/i,'#efab3e']];
+const colorFor=b=>(COLORS.find(([r])=>r.test(b||''))||[0,'#d9963a'])[1];
+const d10=v=>v?String(v).slice(0,10):null;
+async function load(){
+  try{
+    const r=await fetch(FEED,{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
+    const j=await r.json(); if(j.error) throw new Error(j.error);
+    MODE='live';
+    TANKS=j.tanks.map(t=>({id:t.tank,row:t.pos_row??0,col:t.pos_col??0,bbl:+t.bbl,brite:t.kind==='brite',beer:t.beer||'',stage:t.beer?(t.stage||''):'Clean / empty',
+      temp:t.temp_f==null?null:Math.round(+t.temp_f),fill:t.volume_bbl&&t.bbl?Math.min(1,+t.volume_bbl/+t.bbl):(t.beer?.85:0),start:d10(t.brewed_on),ready:d10(t.ready_on),c:colorFor(t.beer)}));
+    const last=j.tanks.reduce((m,t)=>t.read_at>m?t.read_at:m,'');
+    READ_NOTE=last?'Ollie · read '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+    if(j.taps.length){TAPS=j.taps.map(t=>t.beverage);const lp=j.taps.reduce((m,t)=>t.last_pour>m?t.last_pour:m,'');TAPS_ASOF='BeerSAVER · last pour '+lp.slice(5,10).replace('-','/');}
+    const f=Object.fromEntries(j.walkin.map(w=>[w.format,w.units]));
+    WALKIN=['½ bbl kegs','⅙ bbl kegs','12 oz cases','16 oz cases'].map(k=>({k,n:f[k]==null?null:Math.round(+f[k])}));
+    BREW_DAY=j.brews.some(b=>d10(b.brew_on)===j.today);
+  }catch(e){ /* not reachable (e.g. inside the Claude viewer): keep sample data */ }
+  render(); applyStep(); tickTemps(); clock();
+}
+render(); applyStep();
+load(); setInterval(load,5*60e3);
+setInterval(applyStep,9000);
+setTimeout(()=>location.reload(),6*3600e3);
+setInterval(tickTemps,700); tickTemps();
+clock(); setInterval(clock,15000);
+}
+</script>
+</body>
+</html>
