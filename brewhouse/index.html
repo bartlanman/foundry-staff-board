@@ -177,7 +177,7 @@ TANKS.forEach((t,i)=>{
     out+=`<text x="${cx}" y="${ty+46}" text-anchor="middle" font-size="17" fill="#d9e1e8">${esc(t.stage)}</text>`;
     out+=`<rect x="${cx-46}" y="${ty+56}" width="92" height="8" rx="4" fill="#2f363d"/><rect x="${cx-46}" y="${ty+56}" width="${92*pct}" height="8" rx="4" fill="${rdy?'#38f27a':'#e0a030'}"/>`;
     out+=`<text x="${cx}" y="${ty+84}" text-anchor="middle" font-size="18" font-weight="700" ${rdy?'class="blink"':''} fill="${rdy?'#38f27a':'#ffc04d'}" style="fill:${rdy?'#38f27a':'#ffc04d'}">${rdy?'READY TO PACKAGE':d==null?'No packaging date':`Package in ${d} d`}</text>`;
-  } else out+=`<text x="${cx}" y="${ty+26}" text-anchor="middle" font-size="18" fill="#6c7782" style="fill:#6c7782">Clean · available</text>`;
+  } else out+=`<text x="${cx}" y="${ty+26}" text-anchor="middle" font-size="18" fill="#6c7782" style="fill:#6c7782">${esc(t.stage&&t.stage!=='Clean / empty'?t.stage.replace(/^Empty \((\w+)\)$/,(m,a)=>a[0].toUpperCase()+a.slice(1)+' · empty'):'Clean · available')}</text>`;
 });
 out+=`<text x="${CX+colW*6+colW/2}" y="${122+rowH*2+60}" text-anchor="middle" font-size="15" fill="#7d8893" style="fill:#7d8893">production floor</text>`;
 out+=`<text x="${CX+CW-16}" y="103" text-anchor="end" font-size="17" fill="${MODE==='live'?'#7d8893':'#e0a030'}" style="fill:${MODE==='live'?'#7d8893':'#e0a030'}">${esc(MODE==='live'?READ_NOTE:'Sample contents until Ollie is connected')}</text>`;
